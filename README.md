@@ -2,16 +2,17 @@
 
 A lightweight, memory-safe encrypted secrets vault and key management engine written in **Rust**.
 
-Built with **Argon2id** password-based key derivation, **ChaCha20-Poly1305** authenticated symmetric encryption, and automatic memory zeroization via the `zeroize` crate to prevent secrets leakage in RAM.
+Built with **Argon2id** password-based key derivation, **ChaCha20-Poly1305** authenticated symmetric encryption (with domain-separated AAD binding), an explicit **Vault Finite State Machine**, atomic `0600` persistence, and automatic memory zeroization via the `zeroize` crate to prevent secrets leakage in RAM.
 
 ---
 
 ## 🛡️ Security Features
 
-- **Argon2id Key Derivation**: High memory-hard protection against brute-force and GPU/ASIC attacks.
-- **Authenticated Encryption**: ChaCha20-Poly1305 AEAD ensures confidentiality and cryptographic integrity.
-- **Memory Zeroization**: Internal key buffers implement `Zeroize` to scrub sensitive keying material from memory upon drop.
-- **Portable Vault File**: Stores serialized ciphertext, unique 128-bit salt, and 96-bit nonce in an encrypted JSON container.
+- **Argon2id Key Derivation**: High memory-hard (64 MiB, t=3, p=4) protection against brute-force and GPU/ASIC attacks.
+- **Authenticated Encryption with AAD**: ChaCha20-Poly1305 AEAD ensures confidentiality and cryptographic integrity, binding the domain version, 128-bit salt, and 96-bit nonce as Associated Data.
+- **Explicit Vault FSM**: Formal `Locked` / `Unlocked` / `Modified` / `Sealed` state machine with exhaustive validated transitions and fail-closed defaults.
+- **Memory Zeroization**: Derived keys, passphrases, plaintext serialization buffers, overwritten entries, and sealed vaults are scrubbed from memory via `zeroize`.
+- **Atomic & Hardened Persistence**: Writes via temporary files (`0600` on Unix) with `fsync` + atomic rename, symlink rejection, and strict file/entry size bounds.
 
 ---
 
@@ -22,9 +23,9 @@ secrets-vault/
 ├── Cargo.toml             # Rust package configuration
 ├── src/
 │   ├── lib.rs             # Core API exports
-│   ├── crypto.rs          # Argon2id + ChaCha20-Poly1305 primitives
-│   ├── vault.rs           # Key-value secret storage & serialization
-│   └── main.rs            # CLI interface (set, get, list)
+│   ├── crypto.rs          # Argon2id + ChaCha20-Poly1305 AEAD primitives
+│   ├── vault.rs           # Explicit Vault FSM, secret storage & atomic serialization
+│   └── main.rs            # CLI interface (set, get, list, delete)
 └── README.md              # Technical documentation
 ```
 
@@ -32,14 +33,26 @@ secrets-vault/
 
 ## 🚀 Usage
 
+Provide the vault passphrase via the `VAULT_PASSPHRASE` environment variable or stdin prompt (avoid `--pass` in shared environments as CLI arguments are visible in process lists).
+
 ### Set a Secret:
 ```bash
-cargo run -- set --key DB_PASSWORD --value "super-secret-pass" --vault ./app.vault
+VAULT_PASSPHRASE="your-strong-passphrase" cargo run -- set --key DB_PASSWORD --value "super-secret-pass" --vault ./app.vault
 ```
 
 ### Retrieve a Secret:
 ```bash
-cargo run -- get --key DB_PASSWORD --vault ./app.vault
+VAULT_PASSPHRASE="your-strong-passphrase" cargo run -- get --key DB_PASSWORD --vault ./app.vault
+```
+
+### List Secret Keys:
+```bash
+VAULT_PASSPHRASE="your-strong-passphrase" cargo run -- list --vault ./app.vault
+```
+
+### Delete a Secret:
+```bash
+VAULT_PASSPHRASE="your-strong-passphrase" cargo run -- delete --key DB_PASSWORD --vault ./app.vault
 ```
 
 ---
