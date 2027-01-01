@@ -2,7 +2,7 @@
 name = "secrets-vault"
 version = "0.1.0"
 edition = "2021"
-authors = ["0xlazorr <maintainers@example.com>"]
+authors = ["0xlazorr"]
 description = "Memory-Safe Encrypted Secrets & Key Management Vault in Rust"
 license = "MIT"
 
